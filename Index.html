@@ -6,6 +6,9 @@
   <body>
     <h1>ESG Rentals</h1>
     <p>Book a 15-minute graphing calculator, scientific calculator, or iClicker appointment.</p>
+    <? if (slots.length === 0) { ?>
+      <p>No times are open right now. Please check back later, or email esgrentals@umich.edu with any questions.</p>
+    <? } ?>
     <form id="form">
       <label for="type">Appointment</label>
       <select id="type" required>
@@ -37,13 +40,26 @@
     </form>
     <p id="message"></p>
     <script>
-      const type = document.getElementById('type');
-      const item = document.getElementById('item');
-      const slot = document.getElementById('slot');
-      document.getElementById('form').addEventListener('submit', function (e) {e.preventDefault();
-      const time = slot.options[slot.selectedIndex].text;
-      document.getElementById('message').textContent =
-        'You picked: ' + type.value + ', ' + item.value + ', ' + time;
+      const get = function (id) { return document.getElementById(id); };
+      get('form').addEventListener('submit', function (e) {e.preventDefault();
+      get('book').disabled = true;
+      get('message').textContent = 'Booking...';
+      google.script.run
+        .withSuccessHandler(function (text) {
+          get('form').hidden = true;
+          get('message').textContent = text;
+        })
+        .withFailureHandler(function (err) {
+          get('book').disabled = false;
+          get('message').textContent = err.message;
+        })
+        .submitBooking({
+          type: get('type').value,
+          item: get('item').value,
+          slot: get('slot').value,
+          name: get('name').value,
+          email: get('email').value
+        });
     });
     </script>
   </body>
