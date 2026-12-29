@@ -2,8 +2,16 @@ const TIME_ZONE = 'America/Detroit';
 const SLOT_MS = 15 * 60 * 1000;          // 15 minutes
 const LEAD_MS = 8 * 60 * 60 * 1000;      // 8 hours' notice
 const WINDOW_MS = 14 * 24 * 60 * 60 * 1000; // 14 days ahead  
+const LOCATION = 'EECS 1226';
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.cancel) {
+    const cancelPage = HtmlService.createTemplateFromFile('Cancel');
+    cancelPage.token = e.parameter.cancel;
+    return cancelPage.evaluate()
+      .setTitle('Cancel booking')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
   const page = HtmlService.createTemplateFromFile('Index');
   page.slots = getSlots_().map(function (slot) {
     return { value: slot.start.getTime(), label: formatTime_(slot.start) };
@@ -50,6 +58,13 @@ function getSlots_(){
   return slots;
 }
 
+function sendEmail_(to, subject, body) {
+  try {
+    MailApp.sendEmail(to, subject, body);
+  } catch (err) {
+    console.error('Email failed: ' + err.message);
+  }
+}
 
 function submitBooking(booking){
   const name = String(booking.name).trim();
@@ -76,16 +91,30 @@ function submitBooking(booking){
     const calendar = CalendarApp.getCalendarsByName('ESG Rental Bookings')[0];
 
     // This event becomes the booking record.
-    calendar.createEvent(
+    const event = calendar.createEvent(
       'ESG ' + booking.type.toLowerCase() + ': ' + booking.item,
       slot.start,
       new Date(slot.start.getTime() + SLOT_MS),
       {
         description: 'Booking reference: ' + id + '\nName: ' + name + '\nEmail: ' + email,
+        location: LOCATION,
         guests: slot.host + ',' + email,
         sendInvites: true
       }
     );
+    const time = formatTime_(slot.start);
+    const token = Utilities.getUuid();
+    try {
+      PropertiesService.getScriptProperties().setProperty('cancel_' + token, JSON.stringify({
+        eventId: event.getId(), host: slot.host, email: email, time: time
+      }));
+    } catch (err) {
+      event.deleteEvent();
+      throw new Error('Something went wrong and nothing was booked. Please try again.');
+    }
+
+    sendEmail_(email, 'ESG booking: ' + time, booking.type + ': ' + booking.item + '\n' + time + '\n' + LOCATION +
+    '\n\nCancel: ' + ScriptApp.getService().getUrl() + '?cancel=' + token);
 
     return 'Booked for ' + formatTime_(slot.start) + '. Check your email for the invite.';
   } finally {
