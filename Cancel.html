@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+  </head>
+  <body>
+    <h1>Cancel your booking?</h1>
+    <button id="cancel" data-token="<?= token ?>">Yes, cancel it</button>
+    <p id="message"></p>
+    <script>
+      const button = document.getElementById('cancel');
+      const message = document.getElementById('message');
+      button.addEventListener('click', function () {
+      button.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (text) { message.textContent = text; })
+        .withFailureHandler(function (err) {
+          button.disabled = false;
+          message.textContent = err.message;
+        })
+        .cancelBooking(button.dataset.token);
+      });
+    </script>
+  </body>
+</html>
