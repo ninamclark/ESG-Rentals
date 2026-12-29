@@ -3,6 +3,7 @@
 ESG Rentals is the University of Michigan Engineering Student Government’s appointment page for its [Calculator & iClicker Rental Program](https://esg.engin.umich.edu/device-rental-program). Students can book a 15-minute pickup or return appointment for a graphing calculator, scientific calculator, or iClicker.
 
 **[Book an appointment](https://script.google.com/a/macros/umich.edu/s/AKfycbxHWIyKBqakGQEL4JRfFDN8oCCEszR5G3E9RHPtqcvuGgyaGU6xUXU21DkMXAbWCVh9/exec) (UMich sign-in required)**
+
 [DEMO (Anyone can access)](https://script.google.com/a/macros/umich.edu/s/AKfycbwVaRzb_MmbKaWvq4Sd82h8dM6dphk2aTEx0AfC-sidVzGHvFvAwRiZvogvsyR6yg7A/exec)
 
 This app schedules appointments. The program’s checkout and check-in forms remain the records of which equipment was issued or returned. Booking a pickup time does not guarantee that a device is available.
