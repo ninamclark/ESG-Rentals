@@ -3,6 +3,7 @@ const SLOT_MS = 15 * 60 * 1000;          // 15 minutes
 const LEAD_MS = 8 * 60 * 60 * 1000;      // 8 hours' notice
 const WINDOW_MS = 14 * 24 * 60 * 60 * 1000; // 14 days ahead  
 const LOCATION = 'EECS 1226';
+const HOSTS = ['ninclark@umich.edu', 'apryszcz@umich.edu', 'mkhoushi@umich.edu', 'rivasgg@umich.edu', 'rissak@umich.edu'];
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.cancel) {
@@ -42,7 +43,7 @@ function getSlots_(){
   const slots = [];
   for (const shift of shifts){
     const match = shift.getDescription().match(/ESG_HOST_EMAIL:.*?([\w.+-]+@umich\.edu)/i);
-    if (!match) continue;
+    if (!match|| !HOSTS.includes(match[1].toLowerCase())) continue;
     const shiftEnd = shift.getEndTime().getTime();
     let t = shift.getStartTime().getTime();
     while (t+ SLOT_MS <= shiftEnd){
@@ -73,6 +74,8 @@ function submitBooking(booking){
   if (!['Graphing Calculator', 'Scientific Calculator', 'iClicker'].includes(booking.item)) throw new Error('Choose an item.');
   if (!name || name.length > 100) throw new Error('Enter your name.');
   if (!/^\w[\w.+-]*@umich\.edu$/.test(email)) throw new Error('Use your umich email.');
+  const signedIn = Session.getActiveUser().getEmail().toLowerCase();
+  if (signedIn && signedIn !== email) throw new Error('Use the email you are signed in with.');
 
   //lock so 2 people cant acquire at once
   const lock = LockService.getScriptLock();
@@ -120,4 +123,31 @@ function submitBooking(booking){
   } finally {
     lock.releaseLock();
   }
+}
+
+function cancelBooking(token) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const property = PropertiesService.getScriptProperties();
+    const saved = property.getProperty('cancel_' + token);
+    if (!saved) return 'This booking is already canceled.';
+
+    const info = JSON.parse(saved);
+    const event = CalendarApp.getCalendarsByName('ESG Rental Bookings')[0].getEventById(info.eventId);
+    if (event) event.deleteEvent();
+    property.deleteProperty('cancel_' + token);
+
+    sendEmail_(info.host + ',' + info.email, 'Canceled: ESG booking ' + info.time,
+      'The ESG rental appointment on ' + info.time + ' was canceled.');
+    return 'Canceled. Your time is open again.';
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function countBookings() {
+  const events = CalendarApp.getCalendarsByName('ESG Rental Bookings')[0]
+    .getEvents(new Date('2026-01-01'), new Date('2027-09-29'));
+  console.log('Bookings so far: ' + events.length);
 }
