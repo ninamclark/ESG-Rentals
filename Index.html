@@ -2,6 +2,28 @@
 <html>
   <head>
     <base target="_top">
+    <style>
+      * { box-sizing: border-box; }
+      body { max-width: 640px; margin: 0 auto; padding: 24px 16px; background: #f4f6f9; color: #1c2733; font-family: Arial, sans-serif; font-size: 14px; }
+      h1 { margin: 0; color: #00274c; font-size: 24px; }
+      h1 + p { margin: 4px 0 16px; }
+      form { padding: 16px; background: white; border-top: 4px solid #ffcb05; border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 39, 76, 0.1); }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      label, .label { display: block; margin-bottom: 4px; font-weight: bold; }
+      select, input { width: 100%; height: 40px; padding: 0 10px; border: 1px solid #8a97a6; border-radius: 6px; background: white; font-size: 16px; }
+      button { border: 1px solid #00274c; border-radius: 6px; background: white; color: #00274c; font: inherit; cursor: pointer; }
+      button[aria-pressed="true"], #book { background: #00274c; color: white; }
+      #weeks { display: flex; justify-content: center; gap: 6px; margin: 16px 0 10px; }
+      #weeks button { padding: 8px 12px; }
+      #days { display: grid; grid-auto-flow: column; grid-auto-columns: max(90px, calc((100% - 20px) / 5)); justify-content: safe center; gap: 5px; overflow: auto; max-height: 300px; margin-bottom: 16px; }
+      .day { text-align: center; }
+      .day strong, .day span { display: block; }
+      .day span { margin-bottom: 6px; color: #536171; font-size: 12px; }
+      .day button { display: block; width: 100%; margin-bottom: 5px; padding: 8px 0; font-size: 12px; white-space: nowrap; }
+      #book { width: 100%; margin-top: 16px; padding: 12px; font-size: 16px; font-weight: bold; }
+      #book:disabled { opacity: 0.6; cursor: default; }
+      #message { font-weight: bold; }
+    </style>
   </head>
   <body>
     <h1>ESG Rentals</h1>
@@ -9,39 +31,126 @@
     <? if (slots.length === 0) { ?>
       <p>No times are open right now. Please check back later, or email esgrentals@umich.edu with any questions.</p>
     <? } ?>
+
     <form id="form">
-      <label for="type">Appointment</label>
-      <select id="type" required>
-        <option value="">Choose one</option>
-        <option>Pickup</option>
-        <option>Return</option>
-      </select>
-      <label for="item">Item</label>
-      <select id="item" required>
-        <option value="">Choose one</option>
-        <option>Graphing Calculator</option>
-        <option>Scientific Calculator</option>
-        <option>iClicker</option>
-      </select>
-      <label for="slot">Time (Eastern)</label>
-      <select id="slot" required>
-        <option value="">Choose one</option>
-        <? for (const slot of slots) { ?>
-          <option value="<?= slot.value ?>"><?= slot.label ?></option>
-        <? } ?>
-      </select>
-      <label for="name">Name</label>
-      <input id="name" required maxlength="100">
+          <div class="row">
+      <div>
+        <label for="type">Appointment</label>
+        <select id="type" required>
+          <option value="">Choose one</option>
+          <option>Pickup</option>
+          <option>Return</option>
+        </select>
+      </div>
+      <div>
+        <label for="item">Item</label>
+        <select id="item" required>
+          <option value="">Choose one</option>
+          <option>Graphing Calculator</option>
+          <option>Scientific Calculator</option>
+          <option>iClicker</option>
+        </select>
+      </div>
+    </div>
 
-      <label for="email">Umich email</label>
-      <input id="email" type="email" required>
+    <div id="weeks"></div>
+    <div id="days"></div>
 
+    <div class="row">
+      <div>
+        <label for="name">Name</label>
+        <input id="name" required maxlength="100">
+      </div>
+      <div>
+        <label for="email">Umich email</label>
+        <input id="email" type="email" required>
+      </div>
+    </div>
       <button id="book">Book</button>
     </form>
     <p id="message"></p>
     <script>
+      const slots = <?!= JSON.stringify(slots) ?>;
+      const today = '<?= today ?>';
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      const WEEK_NAMES = ['This week', 'Next week', 'Week after'];
       const get = function (id) { return document.getElementById(id); };
+      let picked = null;
+      function toDate(text) { return new Date(text + 'T00:00:00Z'); }
+      // Shift Sunday=0, Monday=1 into Monday=0, Sunday=6 so we can count back to Monday.
+      function mondayOf(date) {
+        const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+        return new Date(date.getTime() - daysSinceMonday * DAY_MS);
+      }
+      // Count how many weeks the slot is from this week: 0=this week, 1=next week, 2=week after.
+      // Comparing Mondays makes any two days in the same week count as 0 weeks apart; each 7-day gap adds 1.
+      function weekNumber(slot) {
+        return Math.round((mondayOf(toDate(slot.date)) - mondayOf(toDate(today))) / (7 * DAY_MS));
+      }
+      // Format calendar dates in UTC so they display on the intended day; options choose which date parts to show.
+      function format(date, options) {
+        return date.toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, options));
+      }
+      // Create a selectable week or time button, attach its click action, and return it for display.
+      function makeButton(text, pressed, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button'; // so it doesn't submit the form
+        button.textContent = text;
+        button.setAttribute('aria-pressed', pressed);
+        button.addEventListener('click', onClick);
+        return button;
+      }
+      function showWeek(week) {
+        // Clear the old week buttons before drawing them again.
+        get('weeks').replaceChildren();
+        for (const w of weeks) {
+          get('weeks').append(makeButton(WEEK_NAMES[w], w === week, function () { showWeek(w); }));
+        }
+        get('days').replaceChildren();
+        const monday = mondayOf(toDate(today)).getTime() + week * 7 * DAY_MS;
+        for (let i = 0; i < 7; i++) {
+        const date = new Date(monday + i * DAY_MS);
+        const key = date.toISOString().slice(0, 10);
+        const daySlots = slots.filter(function (s) { return s.date === key; });
+        if (daySlots.length === 0) continue;
+        const column = document.createElement('div');
+        column.className = 'day';
+        const name = document.createElement('strong');
+        name.textContent = format(date, { weekday: 'short' });
+        const number = document.createElement('span');
+        number.textContent = format(date, { month: 'short', day: 'numeric' });
+        column.append(name, number);
+        for (const slot of daySlots) {
+          const button = makeButton(slot.time, slot === picked, function () {
+            picked = slot;
+            get('message').textContent = '';
+
+            for (const b of get('days').querySelectorAll('button')) {
+              b.setAttribute('aria-pressed', b === button);
+            }
+          });
+
+          button.setAttribute('aria-label', slot.label);
+          column.append(button);
+        }
+          get('days').append(column);
+        }
+      }
+
+      // Only the weeks that have open times
+      const weeks = [...new Set(slots.map(weekNumber))].sort();
+      if (weeks.length > 0) {
+        showWeek(weeks[0]);
+      } else {
+        get('days').textContent = 'No times are open right now. Please check back later.';
+        get('book').disabled = true;
+      }
+
       get('form').addEventListener('submit', function (e) {e.preventDefault();
+      if (!picked) {
+        get('message').textContent = 'Pick a time first.';
+        return;
+      }
       get('book').disabled = true;
       get('message').textContent = 'Booking...';
       google.script.run
