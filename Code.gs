@@ -3,7 +3,7 @@ const SLOT_MS = 15 * 60 * 1000;          // 15 minutes
 const LEAD_MS = 8 * 60 * 60 * 1000;      // 8 hours' notice
 const WINDOW_MS = 14 * 24 * 60 * 60 * 1000; // 14 days ahead  
 const LOCATION = 'EECS 1226';
-const HOSTS = ['ninclark@umich.edu', 'apryszcz@umich.edu', 'mkhoushi@umich.edu', 'rivasgg@umich.edu', 'rissak@umich.edu'];
+const HOSTS = ['ninclark@umich.edu', 'apryszcz@umich.edu', 'mkhoushi@umich.edu', 'rivasgg@umich.edu'];
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.cancel) {
@@ -14,8 +14,14 @@ function doGet(e) {
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
   const page = HtmlService.createTemplateFromFile('Index');
+  page.today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
   page.slots = getSlots_().map(function (slot) {
-    return { value: slot.start.getTime(), label: formatTime_(slot.start) };
+    return {
+      value: slot.start.getTime(),
+      label: formatTime_(slot.start),
+      date: Utilities.formatDate(slot.start, TIME_ZONE, 'yyyy-MM-dd'),
+      time: Utilities.formatDate(slot.start, TIME_ZONE, 'h:mm a')
+    };
   });
   return page.evaluate()
     .setTitle('ESG Reserve')
