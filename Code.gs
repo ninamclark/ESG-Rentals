@@ -2,37 +2,60 @@ const TIME_ZONE = 'America/Detroit';
 const SLOT_MS = 15 * 60 * 1000;          // 15 minutes
 const LEAD_MS = 8 * 60 * 60 * 1000;      // 8 hours' notice
 const WINDOW_MS = 14 * 24 * 60 * 60 * 1000; // 14 days ahead  
-  
-function doGet(){
-  //Fetch the calendar
-  const calendar = CalendarApp.getCalendarsByName('ESG Rental Duty')[0];
-  //Right now
-  const now = new Date();
-  //Booking window
-  const shifts = calendar.getEvents(now, new Date(now.getTime() + WINDOW_MS));
-  //No booking any earlier than whatever lead is set
-  const earliest = now.getTime() + LEAD_MS;
 
-  const slots = [];
-  for (const shift of shifts){
-    const shiftEnd = shift.getEndTime().getTime();
-    let t = shift.getStartTime().getTime();
-    while (t+ SLOT_MS <= shiftEnd){
-      if(t>= earliest){
-        slots.push(new Date (t));
-      }
-      t += SLOT_MS;
-    }
-  }
-  
+function doGet() {
   const page = HtmlService.createTemplateFromFile('Index');
-  page.slots = slots.map(function (slot) {
-    return {
-      value: slot.getTime(),
-      label: Utilities.formatDate(slot, TIME_ZONE, 'EEE MMM d, h:mm a')
-    };
+  page.slots = getSlots_().map(function (slot) {
+    return { value: slot.start.getTime(), label: formatTime_(slot.start) };
   });
   return page.evaluate()
     .setTitle('ESG Reserve')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function formatTime_(date) {
+  return Utilities.formatDate(date, TIME_ZONE, 'EEE MMM d, h:mm a');
+}
+
+function getSlots_(){
+  //Fetch the calendar
+  const calendar = CalendarApp.getCalendarsByName('ESG Rental Duty')[0];
+  //Right now
+  const now = new Date();
+  //End of booking window
+  const windowEnd = new Date(now.getTime() + WINDOW_MS);
+  //No booking any earlier than whatever lead is set
+  const earliest = now.getTime() + LEAD_MS;
+  //Shifts ESG members are working
+  const shifts = calendar.getEvents(now, windowEnd);
+  //Booked appts
+  const booked = CalendarApp.getCalendarsByName('ESG Rental Bookings')[0].getEvents(now, windowEnd);
+
+  const slots = [];
+  for (const shift of shifts){
+    const match = shift.getDescription().match(/ESG_HOST_EMAIL:.*?([\w.+-]+@umich\.edu)/i);
+    if (!match) continue;
+    const shiftEnd = shift.getEndTime().getTime();
+    let t = shift.getStartTime().getTime();
+    while (t+ SLOT_MS <= shiftEnd){
+      const taken = booked.some(function (b) {
+        return b.getStartTime().getTime() < t + SLOT_MS &&  b.getEndTime().getTime() > t;
+      });
+      if(t>= earliest && !taken){
+        slots.push({start: new Date(t), host: match[1] });
+      }
+      t += SLOT_MS;
+    }
+  }
+  return slots;
+}
+
+
+function submitBooking(booking){
+  const name = String(booking.name).trim();
+  const email = String(booking.email).trim().toLowerCase();
+  if (!['Pickup', 'Return'].includes(booking.type)) throw new Error('Choose pickup or return.');
+  if (!['Graphing Calculator', 'Scientific Calculator', 'iClicker'].includes(booking.item)) throw new Error('Choose an item.');
+  if (!name || name.length > 100) throw new Error('Enter your name.');
+  if (!/^\w[\w.+-]*@umich\.edu$/.test(email)) throw new Error('Use your umich email.');
 }
