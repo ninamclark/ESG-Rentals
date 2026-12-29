@@ -23,6 +23,13 @@
       #book { width: 100%; margin-top: 16px; padding: 12px; font-size: 16px; font-weight: bold; }
       #book:disabled { opacity: 0.6; cursor: default; }
       #message { font-weight: bold; }
+      @media (max-width: 480px) {
+      @media (max-width: 480px) {
+        #days { display: block; overflow: visible; max-height: none; }
+        .day { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 16px; }
+        .day strong, .day span { grid-column: 1 / -1; }
+        .day button { width: 100%; min-height: 40px; margin: 0; padding: 6px 2px; }
+      }
     </style>
   </head>
   <body>
