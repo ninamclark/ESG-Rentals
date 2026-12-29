@@ -1,1 +1,44 @@
-
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+  </head>
+  <body>
+    <h1>ESG Rentals</h1>
+    <p>Book a 15-minute graphing calculator, scientific calculator, or iClicker appointment.</p>
+    <form id="form">
+      <label for="type">Appointment</label>
+      <select id="type" required>
+        <option value="">Choose one</option>
+        <option>Pickup</option>
+        <option>Return</option>
+      </select>
+      <label for="item">Item</label>
+      <select id="item" required>
+        <option value="">Choose one</option>
+        <option>Graphing Calculator</option>
+        <option>Scientific Calculator</option>
+        <option>iClicker</option>
+      </select>
+      <label for="slot">Time (Eastern)</label>
+      <select id="slot" required>
+        <option value="">Choose one</option>
+        <? for (const slot of slots) { ?>
+          <option value="<?= slot.value ?>"><?= slot.label ?></option>
+        <? } ?>
+      </select>
+      <button>Review</button>
+    </form>
+    <p id="message"></p>
+    <script>
+      const type = document.getElementById('type');
+      const item = document.getElementById('item');
+      const slot = document.getElementById('slot');
+      document.getElementById('form').addEventListener('submit', function (e) {e.preventDefault();
+      const time = slot.options[slot.selectedIndex].text;
+      document.getElementById('message').textContent =
+        'You picked: ' + type.value + ', ' + item.value + ', ' + time;
+    });
+    </script>
+  </body>
+</html>
