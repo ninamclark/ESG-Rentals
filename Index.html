@@ -27,7 +27,13 @@
           <option value="<?= slot.value ?>"><?= slot.label ?></option>
         <? } ?>
       </select>
-      <button>Review</button>
+      <label for="name">Name</label>
+      <input id="name" required maxlength="100">
+
+      <label for="email">Umich email</label>
+      <input id="email" type="email" required>
+
+      <button id="book">Book</button>
     </form>
     <p id="message"></p>
     <script>
