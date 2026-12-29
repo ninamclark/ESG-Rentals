@@ -25,13 +25,14 @@ function doGet(){
     }
   }
   
-  let output = 'Open slots: ' + slots.length + '<br>';
-  //Loop over shifts and add them
-  for(const slot of slots){
-    output += Utilities.formatDate(slot, TIME_ZONE, 'EEE MMM d, h:mm a') + '<br>';
-    //const start = Utilities.formatDate(shift.getStartTime(), 'America/Detroit', 'EEE MMM d, h:mm a');
-    //const end = Utilities.formatDate(shift.getEndTime(), 'America/Detroit', 'h:mm a');
-    //output += start + ' to ' + end + '<br>';
-  }
-  return HtmlService.createHtmlOutput(output);
+  const page = HtmlService.createTemplateFromFile('Index');
+  page.slots = slots.map(function (slot) {
+    return {
+      value: slot.getTime(),
+      label: Utilities.formatDate(slot, TIME_ZONE, 'EEE MMM d, h:mm a')
+    };
+  });
+  return page.evaluate()
+    .setTitle('ESG Reserve')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
