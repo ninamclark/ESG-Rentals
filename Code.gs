@@ -58,4 +58,37 @@ function submitBooking(booking){
   if (!['Graphing Calculator', 'Scientific Calculator', 'iClicker'].includes(booking.item)) throw new Error('Choose an item.');
   if (!name || name.length > 100) throw new Error('Enter your name.');
   if (!/^\w[\w.+-]*@umich\.edu$/.test(email)) throw new Error('Use your umich email.');
+
+  //lock so 2 people cant acquire at once
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+   try {
+    // Check the available slots AGAIN, now that we have the lock, .find() returns the matching slot, or undefined if there isn't one.
+    const slot = getSlots_().find(function (s) {
+      return s.start.getTime() === Number(booking.slot);
+    });
+
+    // Someone may have booked the time after this student loaded the page.
+    if (!slot) throw new Error('That time was just taken. Refresh and pick another.');
+
+    const id = Utilities.getUuid();
+    const calendar = CalendarApp.getCalendarsByName('ESG Rental Bookings')[0];
+
+    // This event becomes the booking record.
+    calendar.createEvent(
+      'ESG ' + booking.type.toLowerCase() + ': ' + booking.item,
+      slot.start,
+      new Date(slot.start.getTime() + SLOT_MS),
+      {
+        description: 'Booking reference: ' + id + '\nName: ' + name + '\nEmail: ' + email,
+        guests: slot.host + ',' + email,
+        sendInvites: true
+      }
+    );
+
+    return 'Booked for ' + formatTime_(slot.start) + '. Check your email for the invite.';
+  } finally {
+    lock.releaseLock();
+  }
 }
